@@ -33,7 +33,102 @@
 {%- macro generate_rpc_encode_ans(content) %}
 {% for message in content %}
 {% if not message.senders and (message.signals | length == 1) and not message.signals[0].name %}
-{{ protocol | upper }}Frame {{ message.protocol }}_encode_rpc_{{ message.name_snake }}_ans(const {{ message.signals[0].data_type }} *rpc);
+{{ protocol | upper }}Frame {{ message.protocol }}_encode_rpc# Copyright (c) 2024 the fcp AUTHORS.
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+
+"""Enum."""
+
+from serde import serde, strict, field
+from beartype.typing import Optional, List, Dict, Any
+import math
+
+from .metadata import MetaData
+
+
+@serde(type_check=strict)
+class Enumeration:
+    """Enum member AST node."""
+
+    name: str
+    value: Optional[int]
+    meta: Optional[MetaData] = field(default=None, skip=True)
+
+    def __init__(
+        self, name: str, value: Optional[int], meta: Optional[MetaData] = None
+    ):
+        self.name = name
+        self.value = value
+        self.meta = meta
+
+    def reflection(self) -> Dict[str, Any]:
+        """Reflection."""
+        return {
+            "name": self.name,
+            "value": self.value,
+            "meta": self.meta.reflection() if self.meta else None,
+        }
+
+
+@serde(type_check=strict)
+class Enum:
+    """Enum AST node.
+
+    Somewhat similar to a C enum.
+    """
+
+    name: str
+    enumeration: List[Enumeration]
+    meta: Optional[MetaData] = field(default=None, skip=True)
+
+    def __init__(
+        self, name: str, enumeration: List[Enumeration], meta: Optional[MetaData] = None
+    ):
+        assert len(enumeration) != 0, f"Enum {name} as no values"
+        self.name = name
+        self.enumeration = enumeration
+        self.meta = meta
+
+    def get_packed_size(self) -> int:
+        """Get packed enum size."""
+        m = self.max()
+        if m == 1 or m == 0:
+            return 1
+        else:
+            return math.floor(math.log2(m) + 1)
+
+    def max(self) -> int:
+        """Get max enum value."""
+        return max(map(lambda e: e.value, self.enumeration), default=0)
+
+    def reflection(self) -> Dict[str, Any]:
+        """Reflection."""
+        return {
+            "name": self.name,
+            "enumeration": [
+                enumeration.reflection() for enumeration in self.enumeration
+            ],
+            "meta": self.meta.reflection() if self.meta else None,
+        }
+
+    def __repr__(self) -> str:
+        return "Enum name: {}".format(self.name)
 {% elif not message.senders %}
 {{ protocol | upper }}Frame {{ message.protocol }}_encode_rpc_{{ message.name_snake }}_ans(const {{ protocol | upper }}Rpc{{ message.name_struct }} *rpc);
 {% endif %}
@@ -46,9 +141,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "can_frame.h"
-{% if enums_exist %}
-#include "global_{{ protocol }}.h"
-{% endif %}
+#include "can_structs.h"
 
 /*---------------------------------------- Type Definitions ----------------------------------------*/
 #define {{ device_name_snake | upper }}_{{ protocol | upper }}_RPC_GET_ID {{ rpc_get_id }}
@@ -121,20 +214,6 @@ bool {{ device_name_snake }}_{{ protocol }}_rpc_unregister(uint8_t service, uint
  * Should be called once during system startup.
  */
 void {{ device_name_snake }}_{{ protocol }}_rpc_init(void);
-/*---------------------------------------- RPC Encode/Decode Structs --------------------------------*/
-{%- for message in rpc_structs +%}
-{% if message.signals[0].name %}
-typedef struct {
-    {% for signal in message.signals %}
-    {% if signal.multiplexer_count > 1 %}
-    {{ signal.data_type }} {{ signal.name }}[{{ signal.multiplexer_count }}];
-    {% else %}
-    {{ signal.data_type }} {{ signal.name }};
-    {% endif %}
-    {% endfor %}
-} {{ protocol | upper }}Rpc{{ message.name_struct }};
-{% endif %}
-{% endfor %}
 /*---------------------------------------- RPC Encode/Decode Rpcs -----------------------------------*/
 {{ generate_rpc_decode(messages) }}
 {{ generate_rpc_decode_ans(messages) }}
