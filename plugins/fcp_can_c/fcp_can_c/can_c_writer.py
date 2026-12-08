@@ -409,6 +409,17 @@ def initialize_can_data(fcp: FcpV2) -> CanData:
             impl = default_impl_by_name.get(struct_name) or next(
                 (ext for ext in fcp.impls if ext.name == struct_name), None
             )
+            if impl is None:
+                enum = fcp.get_enum(struct_name).unwrap_or(None)
+                impl = Impl(
+                    name=enum.name,
+                    protocol='default',
+                    type=enum.name,
+                    fields={},
+                    signals=[],
+                    meta=enum.meta,
+                ) if enum else None
+                
         elif isinstance(struct_name, Impl):
             impl = struct_name
 
