@@ -147,17 +147,12 @@ class PackedEncoder:
         self.encoding: List[Value] = []
         self.bitstart = 0
 
-    def _resolve_type(self, type: Type, length: int) -> Type:
-        """Replace an enum type by the integer type that stores it.
-
-        Enums with negative values become signed (iN), all others unsigned (uN).
-        Any other type is returned untouched.
-        """
-        if not isinstance(type, EnumType):
-            return type
+    def _resolve_signed(self, type: EnumType, length: int) -> bool:
+        """Checks whether the enum must be treated as signed or unsigned"""
+        
         if self.fcp.get_enum(type.name).unwrap().is_signed():
-            return SignedType(f"i{length}")
-        return UnsignedType(f"u{length}")
+            return True
+        return False
 
     def _get_type_length(
         self, fcp: FcpV2, type: Type, _seen: Optional[Set[Tuple[str, str]]] = None
@@ -273,10 +268,13 @@ class PackedEncoder:
                     .and_then(lambda s: Some(s.fields))
                     .unwrap_or({})
                 )
+                if (isinstance(nested_field.type, EnumType)):
+                    fields_data[f"is_{nested_field.name}_signed"] = self._resolve_signed(nested_field.type, type_length)
+
                 self.encoding.append(
                     Value(
                         name=nested_prefix + nested_field.name,
-                        type=self._resolve_type(nested_field.type, type_length),
+                        type=nested_field.type,
                         bitstart=self.bitstart,
                         bitlength=type_length,
                         endianess=fields_data.get("endianess") or "little",
@@ -336,10 +334,13 @@ class PackedEncoder:
                     .unwrap_or({})
                 )
 
+                if (isinstance(field.type, EnumType)):
+                    fields_data[f"is_{field.name}_signed"] = self._resolve_signed(field.type, type_length)
+
                 result.append(
                     Value(
                         name=field.name,
-                        type=self._resolve_type(field.type, type_length),
+                        type=field.type,
                         bitstart=bitstart,
                         bitlength=type_length,
                         endianess=fields_data.get("endianess") or "little",
@@ -365,10 +366,14 @@ class PackedEncoder:
             .and_then(lambda s: Some(s.fields))
             .unwrap_or({})
         )
+
+        if (isinstance(field.type, EnumType)):
+            fields[f"is_{field.name}_signed"] = self._resolve_signed(field.type, type_length)
+
         self.encoding.append(
             Value(
                 name=prefix + field.name,
-                type=self._resolve_type(field.type, type_length),
+                type=field.type,
                 bitstart=self.bitstart,
                 bitlength=type_length,
                 endianess=fields.get("endianess") or "little",
@@ -394,7 +399,7 @@ class PackedEncoder:
         self.encoding.append(
             Value(
                 prefix[:-2],
-                self._resolve_type(type, type_length),
+                type,
                 self.bitstart,
                 type_length,
                 composite_type=Some(enum.name),
