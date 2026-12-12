@@ -72,6 +72,8 @@ class Enum:
 
     def get_packed_size(self) -> int:
         """Get packed enum size."""
+        if self.is_signed():
+            return self._signed_bits()
         m = self.max()
         if m == 1 or m == 0:
             return 1
@@ -81,6 +83,21 @@ class Enum:
     def max(self) -> int:
         """Get max enum value."""
         return max(map(lambda e: e.value, self.enumeration), default=0)
+    
+    def min(self) -> int:
+        """Get min enum value."""
+        return min(map(lambda e: e.value, self.enumeration), default=0)
+
+    def is_signed(self) -> bool:
+        """An enum is signed when any of its values is negative."""
+        return self.min() < 0
+
+    def _signed_bits(self) -> int:
+        """Two's complement bits needed to hold both the lowest and highest value."""
+        lo, hi = self.min(), self.max()
+        neg = (-lo - 1).bit_length() if lo < 0 else 0
+        pos = hi.bit_length() if hi > 0 else 0
+        return max(neg, pos) + 1
 
     def reflection(self) -> Dict[str, Any]:
         """Reflection."""
