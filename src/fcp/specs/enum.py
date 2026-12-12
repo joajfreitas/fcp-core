@@ -83,7 +83,7 @@ class Enum:
     def max(self) -> int:
         """Get max enum value."""
         return max(map(lambda e: e.value, self.enumeration), default=0)
-    
+
     def min(self) -> int:
         """Get min enum value."""
         return min(map(lambda e: e.value, self.enumeration), default=0)
