@@ -148,8 +148,7 @@ class PackedEncoder:
         self.bitstart = 0
 
     def _resolve_signed(self, type: EnumType, length: int) -> bool:
-        """Checks whether the enum must be treated as signed or unsigned"""
-        
+        """Checks whether the enum must be treated as signed or unsigned."""
         if self.fcp.get_enum(type.name).unwrap().is_signed():
             return True
         return False
@@ -268,8 +267,10 @@ class PackedEncoder:
                     .and_then(lambda s: Some(s.fields))
                     .unwrap_or({})
                 )
-                if (isinstance(nested_field.type, EnumType)):
-                    fields_data[f"is_{nested_field.name}_signed"] = self._resolve_signed(nested_field.type, type_length)
+                if isinstance(nested_field.type, EnumType):
+                    fields_data[f"is_{nested_field.name}_signed"] = (
+                        self._resolve_signed(nested_field.type, type_length)
+                    )
 
                 self.encoding.append(
                     Value(
@@ -334,8 +335,10 @@ class PackedEncoder:
                     .unwrap_or({})
                 )
 
-                if (isinstance(field.type, EnumType)):
-                    fields_data[f"is_{field.name}_signed"] = self._resolve_signed(field.type, type_length)
+                if isinstance(field.type, EnumType):
+                    fields_data[f"is_{field.name}_signed"] = self._resolve_signed(
+                        field.type, type_length
+                    )
 
                 result.append(
                     Value(
@@ -367,8 +370,10 @@ class PackedEncoder:
             .unwrap_or({})
         )
 
-        if (isinstance(field.type, EnumType)):
-            fields[f"is_{field.name}_signed"] = self._resolve_signed(field.type, type_length)
+        if isinstance(field.type, EnumType):
+            fields[f"is_{field.name}_signed"] = self._resolve_signed(
+                field.type, type_length
+            )
 
         self.encoding.append(
             Value(
