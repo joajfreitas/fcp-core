@@ -147,6 +147,18 @@ class PackedEncoder:
         self.encoding: List[Value] = []
         self.bitstart = 0
 
+    def _resolve_type(self, type: Type, length: int) -> Type:
+        """Replace an enum type by the integer type that stores it.
+
+        Enums with negative values become signed (iN), all others unsigned (uN).
+        Any other type is returned untouched.
+        """
+        if not isinstance(type, EnumType):
+            return type
+        if self.fcp.get_enum(type.name).unwrap().is_signed():
+            return SignedType(f"i{length}")
+        return UnsignedType(f"u{length}")
+
     def _get_type_length(
         self, fcp: FcpV2, type: Type, _seen: Optional[Set[Tuple[str, str]]] = None
     ) -> int:
@@ -264,7 +276,7 @@ class PackedEncoder:
                 self.encoding.append(
                     Value(
                         name=nested_prefix + nested_field.name,
-                        type=nested_field.type,
+                        type=self._resolve_type(nested_field.type, type_length),
                         bitstart=self.bitstart,
                         bitlength=type_length,
                         endianess=fields_data.get("endianess") or "little",
@@ -327,7 +339,7 @@ class PackedEncoder:
                 result.append(
                     Value(
                         name=field.name,
-                        type=field.type,
+                        type=self._resolve_type(field.type, type_length),
                         bitstart=bitstart,
                         bitlength=type_length,
                         endianess=fields_data.get("endianess") or "little",
@@ -356,7 +368,7 @@ class PackedEncoder:
         self.encoding.append(
             Value(
                 name=prefix + field.name,
-                type=field.type,
+                type=self._resolve_type(field.type, type_length),
                 bitstart=self.bitstart,
                 bitlength=type_length,
                 endianess=fields.get("endianess") or "little",
@@ -369,9 +381,12 @@ class PackedEncoder:
     def _generate_enum(
         self, type: EnumType, enum: Enum, extension: Impl, prefix: str
     ) -> NoReturn:
-        type_length = ceil(
-            log2(max([enumeration.value for enumeration in enum.enumeration]) + 1)
-        )
+        if enum.is_signed():
+            type_length = enum.get_packed_size()
+        else:
+            type_length = ceil(
+                log2(max([enumeration.value for enumeration in enum.enumeration]) + 1)
+            )
 
         if type_length > 64:
             raise ValueError(f"Way too large an enum, computed size: {type_length}")
@@ -379,7 +394,7 @@ class PackedEncoder:
         self.encoding.append(
             Value(
                 prefix[:-2],
-                type,
+                self._resolve_type(type, type_length),
                 self.bitstart,
                 type_length,
                 composite_type=Some(enum.name),
