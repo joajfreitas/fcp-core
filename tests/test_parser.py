@@ -25,7 +25,7 @@ import os
 import json
 from pathlib import Path
 
-from fcp.parser import get_fcp
+from fcp.parser import get_fcp, get_fcp_from_string
 from fcp.specs.v2 import FcpV2
 from fcp.verifier import make_general_verifier
 from fcp.types import NoReturn
@@ -78,6 +78,19 @@ def test_parser(test_name: str) -> NoReturn:
     expected_result_dict = get_result_json("syntax", test_name)
 
     assert fcp_json_dict == expected_result_dict
+
+
+@pytest.mark.parametrize("gap", [" ", "\t", "\n"])  # type: ignore
+def test_reject_whitespace_inside_struct_tag(gap: str) -> None:
+    source = f'version: "3"\nstruct Message {{ field @{gap}1: u8, }}'
+
+    assert get_fcp_from_string(source).is_err()
+
+
+def test_allow_whitespace_around_struct_tag() -> None:
+    source = 'version: "3"\nstruct Message { field  @12  : u8, }'
+
+    assert get_fcp_from_string(source).unwrap().structs[0].fields[0].field_id == 12
 
 
 @pytest.mark.parametrize(
