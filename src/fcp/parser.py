@@ -71,7 +71,8 @@ fcp_parser = Lark(
     preamble: "version" ":" string
 
     struct: "struct" identifier "{" (struct_field ",")* struct_field ","? "}"
-    struct_field: identifier "@" number ":" type "|"? param*
+    struct_field: identifier _FIELD_TAG_PREFIX number ":" type "|"? param*
+    _FIELD_TAG_PREFIX: /@(?=[0-9+.-])/
     type: (unsigned_type | signed_type | float_type | double_type | str_type | array_type | composed_type | dynamic_array_type | optional_type)
     str_type: "str"
     unsigned_type: "u" (DIGIT | DIGIT DIGIT)

@@ -47,8 +47,8 @@ enum SensorState {
 }
 
 struct SensorInformation {
-    temperature @ 0: Temperature,
-    sensor_state @ 1: SensorState,
+    temperature @0: Temperature,
+    sensor_state @1: SensorState,
 }
     """
 
