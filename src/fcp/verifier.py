@@ -135,33 +135,39 @@ def make_general_verifier() -> Verifier:
     def check_duplicate_typenames(
         self: Any, fcp: FcpV2, type: Any
     ) -> Result[Nil, FcpError]:
-        type_names = [type.name for type in fcp.get_types()]
-
-        if type_names.count(type.name) > 1:
-            return error("Duplicate type names", node=type)
-        else:
-            return Ok(())
+        matches = [t for t in fcp.get_types() if t.name == type.name]
+        if len(matches) > 1:
+            # get_types groups structs before enums, regardless of source order.
+            if (
+                all(t.meta for t in matches)
+                and len({t.meta.filename for t in matches}) == 1
+            ):
+                matches.sort(key=lambda t: t.meta.start_pos)
+            return error("Duplicate type names", node=matches[1])
+        return Ok(())
 
     @register(general_verifier, "impl")  # type: ignore
     def check_duplicate_impl(
         self: Any, fcp: FcpV2, left: Impl
     ) -> Result[Nil, FcpError]:
-        impls = [(impl.name, impl.protocol) for impl in fcp.impls]
-        if impls.count((left.name, left.protocol)) > 1:
-            return error("Duplicate impls", node=left)
-        else:
-            return Ok(())
+        matches = [
+            impl
+            for impl in fcp.impls
+            if impl.name == left.name and impl.protocol == left.protocol
+        ]
+        if len(matches) > 1:
+            return error("Duplicate impls", node=matches[1])
+        return Ok(())
 
     @register(general_verifier, "field")  # type: ignore
     def check_duplicate_struct_fields(
         self: Any, fcp: FcpV2, left: Tuple[Struct, StructField]
     ) -> Result[Nil, FcpError]:
         struct, left_signal = left
-        signal_names = [field.name for field in struct.fields]
-        if signal_names.count(left_signal.name) > 1:
-            return error("Duplicate fields", node=left_signal)
-        else:
-            return Ok(())
+        matches = [field for field in struct.fields if field.name == left_signal.name]
+        if len(matches) > 1:
+            return error("Duplicate fields", node=matches[1])
+        return Ok(())
 
     @register(general_verifier, "struct")  # type: ignore
     def check_struct_contains_struct_fields(
@@ -176,10 +182,11 @@ def make_general_verifier() -> Verifier:
     def check_enum_duplicate_enumerations_names(
         self: Any, fcp: FcpV2, enum: Enum
     ) -> Result[Nil, FcpError]:
-        enumeration_names = [enumeration.name for enumeration in enum.enumeration]
+        seen_names = set()
         for enumeration in enum.enumeration:
-            if enumeration_names.count(enumeration.name) > 1:
-                return error("Duplicated enumration name", node=enumeration)
+            if enumeration.name in seen_names:
+                return error("Duplicated enumeration name", node=enumeration)
+            seen_names.add(enumeration.name)
 
         return Ok(())
 
@@ -187,10 +194,11 @@ def make_general_verifier() -> Verifier:
     def check_enum_duplicate_enumerations_values(
         self: Any, fcp: FcpV2, enum: Enum
     ) -> Result[Nil, FcpError]:
-        enumeration_names = [enumeration.value for enumeration in enum.enumeration]
+        seen_values = set()
         for enumeration in enum.enumeration:
-            if enumeration_names.count(enumeration.value) > 1:
-                return error("Duplicated enumeration name", node=enumeration)
+            if enumeration.value in seen_values:
+                return error("Duplicated enumeration value", node=enumeration)
+            seen_values.add(enumeration.value)
 
         return Ok(())
 
