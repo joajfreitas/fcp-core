@@ -25,7 +25,7 @@ import os
 import json
 from pathlib import Path
 
-from fcp.parser import get_fcp
+from fcp.parser import get_fcp, get_fcp_from_string
 from fcp.specs.v2 import FcpV2
 from fcp.verifier import make_general_verifier
 from fcp.types import NoReturn
@@ -117,17 +117,30 @@ def test_verifier_no_error() -> NoReturn:
 
 
 @pytest.mark.parametrize(
-    "test_name",
+    "test_name, line",
     [
-        "001_duplicate_types",
-        "002_duplicate_impls",
-        "003_duplicate_signals",
-        "004_duplicate_enumeration_names",
-        "005_duplicate_enumeration_values",
+        ("001_duplicate_types", 7),
+        ("002_duplicate_impls", 13),
+        ("003_duplicate_signals", 5),
+        ("004_duplicate_enumeration_names", 5),
+        ("005_duplicate_enumeration_values", 5),
     ],
 )  # type: ignore
-def test_verifier_errors(test_name: str) -> NoReturn:
+def test_verifier_errors(test_name: str, line: int) -> None:
     fcp_v2 = get_fcp(get_fcp_config("verifier", test_name)).unwrap()
 
     verifier = make_general_verifier()
-    assert verifier.verify(fcp_v2).is_err()
+    result = verifier.verify(fcp_v2)
+    assert result.is_err()
+    assert result.err().msg[0][1].meta.line == line
+
+
+def test_duplicate_type_after_enum() -> None:
+    source = """version: "3"
+enum A { B = 0, }
+struct A { field @0: u8, }
+"""
+    fcp_v2 = get_fcp_from_string(source).unwrap()
+    result = make_general_verifier().verify(fcp_v2)
+    assert result.is_err()
+    assert result.err().msg[0][1].meta.line == 3
